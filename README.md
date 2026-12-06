@@ -91,3 +91,17 @@ all: cold starts fail from `n = 7` upward, so each degree warm-starts from the o
 only the certification parallelises.
 
 Rebuilt certificates should reproduce the bounds in these files exactly.
+
+## Licence
+
+Two licences, because this repository holds two kinds of thing.
+
+- **The certificate data** - every release asset - is under **CC0-1.0**, in `LICENSE-DATA`: no
+  rights reserved, no attribution required, no conditions at all. These are computed decimals of
+  a mathematical constant, which are facts rather than original expression, so CC0 waives
+  whatever rights might exist rather than asserting rights that may not. Redistribution is the
+  point: a file published so that strangers can check it has to be a file strangers can copy.
+- **Any code in this repository** is under the **MIT** licence, in `LICENSE`.
+
+The solver and certifier that produced the data are not kept here. They ship inside each claim
+package, in its `how-we-built-it/` directory.
