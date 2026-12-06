@@ -8,14 +8,44 @@ may contain (`kit/SUBMIT.md` allows 1 MB per file and 50 MB per package), and th
 an oversized file instead be listed by name, size and sha256 together with a public archive URL.
 These are those files. Nothing here is a claim; the claims live in the bank.
 
-Each file is served as a release asset, uncompressed and unmodified, so that its sha256 matches
-the digest recorded in the claim package byte for byte.
+Assets are **gzipped and split into parts**, because the connection they were uploaded over could
+not carry a single large request: three attempts at the whole file, two at 177 MB and one at
+82.6 MB, all died with `HTTP 408 - upload body timed out due to inactivity`. Ten-megabyte parts
+got through. This is an upload constraint, not a property of the data.
+
+Nothing about that weakens verification. One pipeline reassembles the parts, decompresses them
+and reproduces the exact digest the claim package records, without ever writing the 177 MB file
+to disk.
 
 ## Releases
 
-| tag | file | rows | bytes | sha256 |
-|---|---|---|---|---|
-| `dps450-n1-400` | `certs_exact_1-400_dps450.jsonl` | 400, `n = 1..400` | 177,050,867 | `1c8cef4106dd5c93db407441e89783ddf870d4ab1de865931ccc51ccc8565a85` |
+| tag | parts | reassembles to | rows |
+|---|---|---|---|
+| `dps450-n1-400` | `certs_exact_1-400_dps450.jsonl.gz.part-00` .. `part-07`, 82,569,064 B total | `certs_exact_1-400_dps450.jsonl`, 177,050,867 B, sha256 `1c8cef4106dd5c93db407441e89783ddf870d4ab1de865931ccc51ccc8565a85` | 400, `n = 1..400` |
+
+Each release also carries a `SHA256SUMS` asset listing every part's own digest, so a single bad
+part can be identified and re-fetched rather than the whole set.
+
+## Fetching and checking
+
+```sh
+T=https://github.com/SapereAudeAI/bernstein-constant-certificates/releases/download/dps450-n1-400
+for i in 00 01 02 03 04 05 06 07; do
+  curl -LO "$T/certs_exact_1-400_dps450.jsonl.gz.part-$i"
+done
+curl -LO "$T/SHA256SUMS"
+sha256sum -c SHA256SUMS                 # every part, individually
+
+# the check that matters: the digest the claim package records, straight from these bytes
+cat certs_exact_1-400_dps450.jsonl.gz.part-* | gunzip -c | sha256sum
+# expect 1c8cef4106dd5c93db407441e89783ddf870d4ab1de865931ccc51ccc8565a85
+
+cat certs_exact_1-400_dps450.jsonl.gz.part-* | gunzip -c | wc -l    # expect 400
+```
+
+To keep the file instead of only checking it, replace the last stage with
+`> certs_exact_1-400_dps450.jsonl`. The parts must be concatenated in ascending order, which the
+shell glob already does.
 
 ## What a row is
 
@@ -49,13 +79,6 @@ digits. For the `n = 1..400` set the worst relative bracket width over all 400 r
 the project's own logs print this width as `0.000e+00`: that is double-precision underflow, since
 the true widths sit near `1e-440` and a double bottoms out near `1e-308`. Row `n = 1` is the one
 genuinely exact row, a zero-width bracket at `1/8`.
-
-## Checking a file
-
-```sh
-sha256sum certs_exact_1-400_dps450.jsonl    # must equal the digest in the table above
-wc -l certs_exact_1-400_dps450.jsonl        # must equal the row count
-```
 
 ## Rebuilding instead of downloading
 
